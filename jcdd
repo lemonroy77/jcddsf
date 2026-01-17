@@ -1,0 +1,184 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdbool.h>
+ 
+typedef struct {
+    int hour;
+    int min;
+} Time;
+
+// 定义一个结构体类型 Progress
+typedef struct Progress {
+    int id;
+    char name[20];
+    Time arrive;
+    int zx;
+    Time start;
+    Time finish;
+    int zz;
+    float zzxs;
+    struct Progress *next;  // 注意：这里必须用 struct Progress
+} Progress;
+
+// 函数名：check，函数参数：Time x, Time y
+bool check(Time x, Time y) {
+    return (x.hour * 60 + x.min <= y.hour * 60 + y.min);
+}
+
+// 就绪队列
+typedef struct {
+    Progress *front;
+    Progress *end;
+} Queue;
+
+void init(Queue *x) {
+    x->end = x->front = NULL;
+}
+
+void insert(Queue *x, Progress *tmp) {
+    if (x->front == NULL && x->end == NULL) {
+        x->front = x->end = tmp;
+        tmp->next = NULL;
+    } else {
+        Progress *current = x->front;
+        Progress *prev = NULL;
+        
+        // 找到插入位置
+        while (current != NULL && check(current->arrive, tmp->arrive)) {
+            prev = current;
+            current = current->next;
+        }
+        
+        if (prev == NULL) {  // 插入到头部
+            tmp->next = x->front;
+            x->front = tmp;
+        } else {  // 插入到中间或尾部
+            prev->next = tmp;
+            tmp->next = current;
+            if (current == NULL) {
+                x->end = tmp;
+            }
+        }
+    }
+}
+
+void dele(Queue *x) {
+    Progress *current = x->front;
+    while (current != NULL) {
+        Progress *next = current->next;
+        free(current);
+        current = next;
+    }
+    x->end = x->front = NULL;
+}
+
+void input(Queue *x) {
+    printf("请输入操作(1:开始进程调度；0:结束进程)：");
+    int yn;
+    scanf("%d", &yn);
+    if (yn == 1) {
+        printf("请输入进程数量：");
+        int num;
+        scanf("%d", &num);
+        printf("请输入进程的参数：\n");
+        printf("id号  名字  到达时间  执行时间(分钟)：\n");
+        for (int i = 0; i < num; i++) {
+            Progress *newNode = (Progress *)malloc(sizeof(Progress));
+            if (newNode == NULL) {
+                printf("内存分配失败！\n");
+                exit(1);
+            }
+            scanf("%d %s %d:%d %d", &newNode->id, newNode->name, 
+                  &newNode->arrive.hour, &newNode->arrive.min, &newNode->zx);
+            newNode->next = NULL;
+            insert(x, newNode);
+        }
+    } else if (yn == 0) {
+        printf("\n操作结束！\n");
+        exit(0);
+    }
+}
+
+Time cal(Time x, int y) {
+    Time newTime;
+    int total_min = x.hour * 60 + x.min + y;
+    newTime.hour = total_min / 60;
+    newTime.min = total_min % 60;
+    return newTime;
+}
+
+void fcfs(Queue *x) {
+    if (x->front == NULL) return;
+    
+    Progress *current = x->front;
+    Progress *prev = NULL;
+    
+    while (current != NULL) {
+        if (prev == NULL) {  // 第一个进程
+            current->start = current->arrive;
+        } else {
+            // 计算开始时间
+            if (check(current->arrive, prev->finish)) {
+                current->start = prev->finish;
+            } else {
+                current->start = current->arrive;
+            }
+        }
+        
+        // 计算结束时间
+        current->finish = cal(current->start, current->zx);
+        
+        // 计算周转时间
+        current->zz = (current->finish.hour * 60 + current->finish.min) - 
+                     (current->arrive.hour * 60 + current->arrive.min);
+        
+        // 计算带权周转系数
+        current->zzxs = (float)current->zz / current->zx;
+        
+        prev = current;
+        current = current->next;
+    }
+}
+
+void output(Queue *x) {
+    Progress *node = x->front;
+    float averzz = 0.0;
+    float averzzxs = 0.0;
+    int cnt = 0;
+    
+    if (node != NULL) {
+        printf("\n模拟进程FCFS调度过程输出结果：\n");
+        printf("id号  名字  到达时间  执行时间(分钟)  开始时间   完成时间  周转时间(分钟)  带权周转系数\n");
+        
+        while (node != NULL) {
+            printf("%d   %-3s    %02d:%02d\t%d(分钟)       %02d:%02d  \t   %02d:%02d      %d(分钟)        %.2f\n",
+                   node->id, node->name, 
+                   node->arrive.hour, node->arrive.min, node->zx,
+                   node->start.hour, node->start.min,
+                   node->finish.hour, node->finish.min,
+                   node->zz, node->zzxs);
+            averzz += node->zz;
+            averzzxs += node->zzxs;
+            cnt++;
+            node = node->next;
+        }
+        
+        printf("\n");
+        averzz = averzz / cnt;
+        averzzxs = averzzxs / cnt;
+        printf("系统平均周转时间为：\t\t\t\t\t      %.2f\n", averzz);
+        printf("系统平均带权周转系数为：\t\t\t\t\t\t      %.2f\n\n", averzzxs);
+    }
+}
+
+int main() {
+    Queue x;
+    while (1) {
+        init(&x);
+        input(&x);
+        fcfs(&x);
+        output(&x);
+        dele(&x);
+    }
+    return 0;
+}
